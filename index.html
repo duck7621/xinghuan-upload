@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星環 藍牙更新 / 檯架模擬</title>
+<style>
+  :root { color-scheme: light dark; --accent:#2f6fde; --ok:#1f9d55; --bad:#d64545; }
+  body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; line-height: 1.5; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .sub { color: #888; font-size: .9rem; margin-bottom: 16px; }
+  section { border: 1px solid #8884; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  h2 { font-size: 1rem; margin: 0 0 10px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #8886; background: transparent; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  progress { width: 100%; height: 14px; }
+  #status { font-weight: 600; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  #log { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; background: #8881; border-radius: 8px; padding: 8px; height: 160px; overflow: auto; white-space: pre-wrap; }
+  .hint { font-size: .85rem; color: #888; }
+
+  /* password gate (same as SUPER_3CAN page) */
+  .gate { position: fixed; inset: 0; z-index: 50; background: Canvas; color: CanvasText; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+  .gate.hide { display: none; }
+  .gate-card { width: 100%; max-width: 320px; text-align: center; }
+  .gate-card h1 { font-size: 24px; margin-bottom: 4px; }
+  .gate-card p { color: #888; font-size: 14px; margin: 0 0 8px; }
+  .gate-card input { width: 100%; text-align: center; font-size: 22px; letter-spacing: 6px; margin: 10px 0; padding: 10px; box-sizing: border-box; border-radius: 8px; border: 1px solid #8886; background: transparent; color: inherit; }
+  .gate-card button { width: 100%; }
+  .gate-err { color: var(--bad); font-size: 14px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<div class="gate" id="gateBox">
+  <div class="gate-card">
+    <h1>星環</h1>
+    <p>請輸入開頁密碼</p>
+    <input type="password" id="gateInput" inputmode="numeric" autocomplete="off" placeholder="密碼">
+    <button class="primary" id="gateBtn" type="button">進入</button>
+    <p class="gate-err" id="gateErr" hidden>密碼不對，請重試</p>
+  </div>
+</div>
+
+<h1>星環 藍牙更新 / 檯架模擬</h1>
+<div class="sub">自寫韌體 v2.5 以上才支援。連線前請先關掉官方 App / 小程序(藍牙一次只能連一個)。</div>
+
+<section>
+  <h2>1. 連線</h2>
+  <div class="row">
+    <button id="btnConnect" class="primary">連線裝置</button>
+    <button id="btnDisconnect" disabled>中斷</button>
+    <span id="status">未連線</span>
+  </div>
+  <div class="hint" style="margin-top:6px">需要 Chrome(Mac / Windows / Android)。iPhone 請用 Bluefy 瀏覽器。</div>
+</section>
+
+<section>
+  <h2>2. 韌體更新</h2>
+  <div class="row" style="margin-bottom:8px">
+    <input type="file" id="file" accept=".bin">
+  </div>
+  <div class="hint" id="fileInfo">可直接選 SD 卡用的 zyc_n32_fwd_update_v2.bin,或 app.bin。</div>
+  <div class="row" style="margin:10px 0">
+    <button id="btnFlash" class="primary" disabled>開始更新</button>
+    <span id="pct"></span>
+  </div>
+  <progress id="prog" max="100" value="0"></progress>
+  <div class="hint" style="margin-top:6px">更新中途斷線不會弄壞燈,重新連線再更新一次就好。只有最後「搬移」不到 1 秒內斷電才需要用 SD 卡救回。</div>
+</section>
+
+<section>
+  <h2>3. 檯架模擬(不接 CAN 測燈效,每次維持 10 秒)</h2>
+  <div class="grid">
+    <button data-sim="1">左轉</button>
+    <button data-sim="2">右轉</button>
+    <button data-sim="3">雙閃</button>
+    <button data-sim="4">左盲點</button>
+    <button data-sim="5">右盲點</button>
+    <button data-sim="6">左盲點緊急</button>
+    <button data-sim="7">左轉＋左盲點</button>
+    <button data-sim="8">AP 彩虹</button>
+    <button data-sim="0">停止</button>
+  </div>
+</section>
+
+<div id="log"></div>
+
+<script>
+const SVC = 0xfff0, WR = 0xfff6, NT = 0xfff7;
+const CHUNK = 11;                 // 原廠解析器整幀 ≤ 20 bytes → LEN ≤ 11
+const APP_BASE = 0x08004000, APP_MAX = 50 * 1024;
+let dev = null, wrChar = null, rxBuf = [], waiter = null, image = null, busy = false;
+
+const $ = id => document.getElementById(id);
+function log(s) { const l = $('log'); l.textContent += s + '\n'; l.scrollTop = l.scrollHeight; }
+function setStatus(s, cls) { const e = $('status'); e.textContent = s; e.className = cls || ''; }
+const hex = a => Array.from(a, b => b.toString(16).padStart(2, '0')).join(' ');
+
+function frame(cmd, sub, data) {
+  const body = [cmd, sub, data.length, ...data];
+  const sum = body.reduce((a, b) => a + b, 0) & 0xffff;
+  return new Uint8Array([0xf5, 0xcc, ...body, sum >> 8, sum & 0xff, 0xf5, 0xdd]);
+}
+
+const CRC_T = (() => { const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t; })();
+function crc32(b) { let c = 0xffffffff; for (const x of b) c = CRC_T[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+const le32 = v => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+
+function onNotify(ev) {
+  const v = new Uint8Array(ev.target.value.buffer);
+  rxBuf.push(...v);
+  for (;;) {
+    let i = rxBuf.findIndex((b, k) => b === 0xf5 && rxBuf[k + 1] === 0xcc);
+    if (i < 0) { rxBuf = rxBuf.slice(-1); return; }
+    if (i > 0) rxBuf = rxBuf.slice(i);
+    if (rxBuf.length < 5) return;
+    const len = rxBuf[4], total = len + 9;
+    if (len > 60) { rxBuf = rxBuf.slice(2); continue; }
+    if (rxBuf.length < total) return;
+    const f = rxBuf.slice(0, total); rxBuf = rxBuf.slice(total);
+    if (f[total - 2] !== 0xf5 || f[total - 1] !== 0xdd) continue;
+    if (f[2] === 0x13 && waiter) {
+      const d = f.slice(5, 5 + len);
+      const count = len >= 4 ? (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0 : 0;
+      const w = waiter; waiter = null; w({ status: f[3], count });
+    }
+  }
+}
+
+function waitAck(ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { waiter = null; rej(new Error('timeout')); }, ms);
+    waiter = r => { clearTimeout(t); res(r); };
+  });
+}
+
+async function send(bytes) {
+  if (wrChar.writeValueWithoutResponse) await wrChar.writeValueWithoutResponse(bytes);
+  else await wrChar.writeValue(bytes);
+}
+
+async function request(bytes, ms, tries = 5) {
+  for (let k = 0; k < tries; k++) {
+    const p = waitAck(ms);
+    await send(bytes);
+    try { return await p; } catch (e) { log('逾時,重送 (' + (k + 1) + ')'); }
+  }
+  throw new Error('裝置沒有回應');
+}
+
+$('btnConnect').onclick = async () => {
+  try {
+    if (!navigator.bluetooth) { alert('這個瀏覽器不支援 Web Bluetooth,請用 Chrome(iPhone 用 Bluefy)。'); return; }
+    dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SVC] });
+    dev.addEventListener('gattserverdisconnected', () => {
+      setStatus('已中斷'); wrChar = null; $('btnFlash').disabled = true; $('btnDisconnect').disabled = true; log('連線中斷');
+    });
+    setStatus('連線中…');
+    const gatt = await dev.gatt.connect();
+    const svc = await gatt.getPrimaryService(SVC);
+    wrChar = await svc.getCharacteristic(WR);
+    const nt = await svc.getCharacteristic(NT);
+    await nt.startNotifications();
+    nt.addEventListener('characteristicvaluechanged', onNotify);
+    setStatus('已連線:' + (dev.name || '裝置'), 'ok');
+    $('btnDisconnect').disabled = false;
+    $('btnFlash').disabled = !image;
+    log('已連線 ' + (dev.name || dev.id));
+  } catch (e) { setStatus('連線失敗', 'bad'); log(e.message); }
+};
+$('btnDisconnect').onclick = () => { if (dev && dev.gatt.connected) dev.gatt.disconnect(); };
+
+$('file').onchange = async ev => {
+  image = null; $('btnFlash').disabled = true;
+  const f = ev.target.files[0]; if (!f) return;
+  let b = new Uint8Array(await f.arrayBuffer());
+  let kind = 'app.bin';
+  if (b.length > 0x200 && b[0] === 0xbe && b[1] === 0xef && b[2] === 0xe9 && b[3] === 0x91) {
+    b = b.slice(0x200).map(x => x ^ 0x33); kind = 'SD 卡格式(已自動解開)';
+  }
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const sp = dv.getUint32(0, true), rst = dv.getUint32(4, true);
+  const okVec = sp >= 0x20000000 && sp <= 0x20006000 && (rst & 1) && rst >= APP_BASE && rst < APP_BASE + b.length;
+  if (!okVec) { $('fileInfo').innerHTML = '<span class="bad">這不是自寫韌體的 App(向量表不對),不能用藍牙更新。</span>'; return; }
+  if (b.length > APP_MAX) { $('fileInfo').innerHTML = '<span class="bad">檔案太大(上限 50KB)。</span>'; return; }
+  image = b;
+  $('fileInfo').textContent = `${f.name}:${kind},${b.length} bytes,CRC32 ${crc32(b).toString(16).padStart(8, '0')}`;
+  $('btnFlash').disabled = !wrChar;
+};
+
+$('btnFlash').onclick = async () => {
+  if (!image || !wrChar || busy) return;
+  busy = true; $('btnFlash').disabled = true;
+  const t0 = performance.now();
+  try {
+    const crc = crc32(image);
+    log(`開始:${image.length} bytes,CRC ${crc.toString(16)}`);
+    let r = await request(frame(0x10, 0, [...le32(image.length), ...le32(crc)]), 5000, 3);
+    if (r.status !== 0) throw new Error('裝置拒絕開始(狀態 ' + r.status + ')');
+    let off = 0;
+    while (off < image.length) {
+      const seq = Math.floor(off / CHUNK) & 0xff;
+      const chunk = image.slice(off, off + CHUNK);
+      r = await request(frame(0x11, seq, [...chunk]), 1500, 6);
+      if (r.status === 0) {
+        off = r.count;
+      } else if (r.status === 2) {
+        log('序號不同步,從 ' + r.count + ' 接續'); off = r.count;
+      } else {
+        throw new Error('寫入失敗(狀態 ' + r.status + ')');
+      }
+      const p = Math.floor(off * 100 / image.length);
+      $('prog').value = p;
+      $('pct').textContent = `${p}%(${off}/${image.length})`;
+    }
+    log('資料送完,驗證中…');
+    r = await request(frame(0x12, 0, []), 5000, 2);
+    if (r.status !== 0) {
+      const why = { 0x81: '未開始', 0x82: '寫入失敗', 0x83: '長度不符', 0x84: 'CRC 不符', 0x85: '向量表 SP 不對', 0x86: '向量表 Reset 不對' }[r.status] || r.status;
+      throw new Error('驗證失敗:' + why);
+    }
+    const sec = ((performance.now() - t0) / 1000).toFixed(0);
+    setStatus('更新完成,裝置重開機中', 'ok');
+    log(`驗證通過,搬移並重開機(共 ${sec} 秒)。聽到開機嗶聲就完成了。`);
+  } catch (e) {
+    setStatus('更新失敗', 'bad'); log('失敗:' + e.message + '(燈的韌體沒有被改動,可以再試一次)');
+  } finally {
+    busy = false; $('btnFlash').disabled = !(image && wrChar);
+  }
+};
+
+document.querySelectorAll('[data-sim]').forEach(b => b.onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const f = frame(0x15, 0, [Number(b.dataset.sim)]);
+  await send(f); log('模擬:' + b.textContent + '  [' + hex(f) + ']');
+});
+</script>
+
+<script>
+/* 開頁密碼（純前端檢查，只擋隨便點開的人；與 SUPER_3CAN 網頁開關同一組） */
+(function () {
+  var GATE_HASH = '39508e5d5ad3618a323d6bf26916560720e0ffffc86163465511e4a7aa44eaed';
+  var gateBox = document.getElementById('gateBox');
+  var gateInput = document.getElementById('gateInput');
+  var gateErr = document.getElementById('gateErr');
+  function sha256Hex(str) {
+    var data = new TextEncoder().encode(str);
+    return crypto.subtle.digest('SHA-256', data).then(function (buf) {
+      var bytes = new Uint8Array(buf), s = '';
+      for (var i = 0; i < bytes.length; i++) s += ('0' + bytes[i].toString(16)).slice(-2);
+      return s;
+    });
+  }
+  function hideGate() {
+    gateBox.className = 'gate hide';
+    try { sessionStorage.setItem('s3c-unlocked', '1'); } catch (e) {}
+  }
+  function tryUnlock() {
+    var v = gateInput.value;
+    if (!v) return;
+    sha256Hex(v).then(function (h) {
+      if (h === GATE_HASH) {
+        gateErr.hidden = true;
+        hideGate();
+      } else {
+        gateErr.hidden = false;
+        gateErr.textContent = '密碼不對，請重試';
+        gateInput.value = '';
+        gateInput.focus();
+      }
+    }).catch(function () {
+      gateErr.hidden = false;
+      gateErr.textContent = '此瀏覽器不支援密碼檢查，請改用 BLE Link 或 Chrome 開這頁';
+    });
+  }
+  var unlocked = false;
+  try { unlocked = sessionStorage.getItem('s3c-unlocked') === '1'; } catch (e) {}
+  if (unlocked) { hideGate(); return; }
+  document.getElementById('gateBtn').addEventListener('click', tryUnlock);
+  gateInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryUnlock(); });
+  gateInput.focus();
+})();
+</script>
+</body>
+</html>
