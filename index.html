@@ -52,9 +52,10 @@
   <div class="row">
     <button id="btnConnect" class="primary">連線裝置</button>
     <button id="btnDisconnect" disabled>中斷</button>
+    <label class="hint"><input type="checkbox" id="showAll"> 列出所有裝置</label>
     <span id="status">未連線</span>
   </div>
-  <div class="hint" style="margin-top:6px">需要 Chrome(Mac / Windows / Android)。iPhone 請用 Bluefy 瀏覽器。</div>
+  <div class="hint" style="margin-top:6px">裝置名稱是 ZYCFWD 或 BLESPPCOM。需要 Chrome(Mac / Windows / Android),iPhone 請用 Bluefy 瀏覽器。</div>
 </section>
 
 <section>
@@ -156,7 +157,9 @@ async function request(bytes, ms, tries = 5) {
 $('btnConnect').onclick = async () => {
   try {
     if (!navigator.bluetooth) { alert('這個瀏覽器不支援 Web Bluetooth,請用 Chrome(iPhone 用 Bluefy)。'); return; }
-    dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SVC] });
+    dev = await navigator.bluetooth.requestDevice($('showAll').checked
+      ? { acceptAllDevices: true, optionalServices: [SVC] }
+      : { filters: [{ namePrefix: 'ZYC' }, { namePrefix: 'BLESPP' }], optionalServices: [SVC] });   // 原廠韌體時名稱 ZYCFWD;自寫韌體下可能顯示 BLESPPCOM
     dev.addEventListener('gattserverdisconnected', () => {
       setStatus('已中斷'); wrChar = null; $('btnFlash').disabled = true; $('btnDisconnect').disabled = true; log('連線中斷');
     });
