@@ -45,7 +45,7 @@
 </div>
 
 <h1>星環 藍牙更新 / 檯架模擬</h1>
-<div class="sub">自寫韌體 v2.5 以上才支援。連線前請先關掉官方 App / 小程序(藍牙一次只能連一個)。</div>
+<div class="sub">自寫韌體 v2.10 以上(藍牙更新可斷點續傳、CAN 監看)。連線前請先關掉官方 App / 小程序(藍牙一次只能連一個)。</div>
 
 <section>
   <h2>1. 連線</h2>
@@ -53,9 +53,16 @@
     <button id="btnConnect" class="primary">連線裝置</button>
     <button id="btnDisconnect" disabled>中斷</button>
     <label class="hint"><input type="checkbox" id="showAll"> 列出所有裝置</label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="btnTest">測試回傳</button>
+    <button id="btnVer">查版本</button>
+    <button id="btnLen">長度測試</button>
+    <label class="hint">寫入特徵 <select id="wrSel"></select></label>
+    <span class="hint">送一個查詢指令,板子有回應會在下方顯示「收到 ←」</span>
     <span id="status">未連線</span>
   </div>
-  <div class="hint" style="margin-top:6px">裝置名稱是 ZYCFWD 或 BLESPPCOM。需要 Chrome(Mac / Windows / Android),iPhone 請用 Bluefy 瀏覽器。</div>
+  <div class="hint" style="margin-top:6px">星環名稱:原廠韌體 ZYCFWD、自寫韌體 BLESPPCOM。找不到的話先把官方 App / 小程序完全關掉。需要 Chrome(Mac / Windows / Android),iPhone 請用 Bluefy 瀏覽器。</div>
 </section>
 
 <section>
@@ -87,10 +94,43 @@
   </div>
 </section>
 
+<section>
+  <h2>flash 診斷(v2.8)</h2>
+  <div class="row">
+    <button data-diag="1">① RAM 執行測試</button>
+    <button data-diag="2">② 原廠方式抹 flash</button>
+    <button data-diag="3">③ RAM 版抹 flash</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button data-rst="1">軟體重置測試</button>
+    <button data-rst="2">看門狗重置測試</button>
+    <button data-rst="3">跳轉測試(v2.13)</button>
+    <button data-rst="4">收時脈不跳測試(v2.18)</button>
+    <button data-rst="5">收時脈跳flash測試(v2.18)</button>
+    <button data-rst="6">⑥只改VTOR(v2.20)</button>
+    <button data-rst="7">⑦只換堆疊(v2.20)</button>
+    <button data-rst="8">⑧呼叫Reset(v2.20)</button>
+  </div>
+  <div class="hint" style="margin-top:6px">按下去會嗶一聲然後重開。重開成功會再聽到開機短嗶、燈亮;沒有 = 卡在 bootloader,斷電重開即可。</div>
+  <div class="hint" style="margin-top:6px">依序按 ①②③,每按一個等它回應再按下一個。②③ 會清掉設定記憶(無害)。</div>
+</section>
+
+<section>
+  <h2>4. CAN 監看(上車用)</h2>
+  <div class="row" style="margin-bottom:8px">
+    <button id="btnCan">開始監看</button>
+    <span class="hint">每秒更新。打方向燈、開 AP、旁邊有車時看數字和原始資料怎麼變。</span>
+  </div>
+  <div id="can" style="font-family:ui-monospace,Menlo,monospace;font-size:.82rem;white-space:pre;overflow:auto">(未開始)</div>
+</section>
+
 <div id="log"></div>
 
 <script>
-const SVC = 0xfff0, WR = 0xfff6, NT = 0xfff7;
+const SVCS = [0xffe0, 0xfff0, 0xffe5, 0xfee7, 0x18f0];   // 可能的透傳服務
+let allWrite = [];
+let lastQ = 0;
+let progWaiter = null;
 const CHUNK = 11;                 // 原廠解析器整幀 ≤ 20 bytes → LEN ≤ 11
 const APP_BASE = 0x08004000, APP_MAX = 50 * 1024;
 let dev = null, wrChar = null, rxBuf = [], waiter = null, image = null, busy = false;
@@ -114,6 +154,7 @@ const le32 = v => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0
 
 function onNotify(ev) {
   const v = new Uint8Array(ev.target.value.buffer);
+  log('收到 ← ' + hex(v));
   rxBuf.push(...v);
   for (;;) {
     let i = rxBuf.findIndex((b, k) => b === 0xf5 && rxBuf[k + 1] === 0xcc);
@@ -125,6 +166,27 @@ function onNotify(ev) {
     if (rxBuf.length < total) return;
     const f = rxBuf.slice(0, total); rxBuf = rxBuf.slice(total);
     if (f[total - 2] !== 0xf5 || f[total - 1] !== 0xdd) continue;
+    if (f[2] === 0x07) lastQ = performance.now();
+    if (f[2] === 0x1e && len >= 44) { showCan(f.slice(5, 5 + len)); continue; }
+    if (f[2] === 0x1d && len >= 16) {
+      const d = f.slice(5, 5 + len), u32 = k => (d[k] | d[k+1] << 8 | d[k+2] << 16 | d[k+3] << 24) >>> 0;
+      const name = ['', '① RAM 執行', '② 原廠方式抹除', '③ RAM 版抹除'][f[3]] || f[3];
+      const r = u32(0), ok = f[3] === 1 ? r === 0x4891 : r === 0;
+      log(`${name}:結果 0x${r.toString(16)} ${ok ? '✔ 正常' : '✘ 異常'},耗時 ${u32(4)} ms,STS=0x${u32(8).toString(16)} CTRL=0x${u32(12).toString(16)}`);
+      continue;
+    }
+    if (f[2] === 0x1f && len >= 30) {
+      const d = f.slice(5, 5 + len), u32 = k => (d[k] | d[k+1] << 8 | d[k+2] << 16 | d[k+3] << 24) >>> 0;
+      const rc = d[21], why = [];
+      if (rc & 0x08) why.push('上電'); if (rc & 0x04) why.push('RST腳'); if (rc & 0x10) why.push('軟體');
+      if (rc & 0x20) why.push('看門狗'); if (rc & 0x40) why.push('窗口看門狗'); if (rc & 0x80) why.push('低功耗');
+      log(`韌體 v${d[0]}.${d[1]},開機 ${u32(2)} 秒,上次重置:${why.join('+') || '0x' + rc.toString(16)},收到幀 ${u32(22)},checksum 不符 ${u32(26)},UART 溢位 ${u32(30)},CAN 0x399 ${u32(6)} / 0x3F5 ${u32(10)}`);
+    }
+    if (f[2] === 0x14 && progWaiter && len >= 12) {
+      const d = f.slice(5, 5 + len), u32 = k => (d[k] | d[k+1] << 8 | d[k+2] << 16 | d[k+3] << 24) >>> 0;
+      const w = progWaiter; progWaiter = null; w({ active: f[3], total: u32(0), received: u32(4), crc: u32(8) });
+      continue;
+    }
     if (f[2] === 0x13 && waiter) {
       const d = f.slice(5, 5 + len);
       const count = len >= 4 ? (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0 : 0;
@@ -138,6 +200,27 @@ function waitAck(ms) {
     const t = setTimeout(() => { waiter = null; rej(new Error('timeout')); }, ms);
     waiter = r => { clearTimeout(t); res(r); };
   });
+}
+
+function queryProgress() {
+  return new Promise(async (res) => {
+    const t = setTimeout(() => { progWaiter = null; res(null); }, 2500);
+    progWaiter = r => { clearTimeout(t); res(r); };
+    try { await send(frame(0x14, 0, [])); } catch (e) { clearTimeout(t); progWaiter = null; res(null); }
+  });
+}
+
+async function reconnect(force) {
+  if (force && dev.gatt.connected) { dev.gatt.disconnect(); await new Promise(r => setTimeout(r, 1000)); }
+  for (let k = 1; k <= 5; k++) {
+    try {
+      log(`嘗試重新連線 (${k}/5)…`);
+      await setupGatt();
+      setStatus('已重新連線', 'ok'); $('btnDisconnect').disabled = false;
+      return true;
+    } catch (e) { log('重連失敗:' + e.message); await new Promise(r => setTimeout(r, 2000)); }
+  }
+  return false;
 }
 
 async function send(bytes) {
@@ -154,22 +237,52 @@ async function request(bytes, ms, tries = 5) {
   throw new Error('裝置沒有回應');
 }
 
+async function setupGatt() {
+    const gatt = await dev.gatt.connect();
+    let svcs = [];
+    try { svcs = await gatt.getPrimaryServices(); } catch (e) { log('列服務失敗:' + e.message); }
+    allWrite = []; let notifyCount = 0;
+    for (const sv of svcs) {
+      log('服務 ' + sv.uuid);
+      let chars = [];
+      try { chars = await sv.getCharacteristics(); } catch (e) { continue; }
+      for (const c of chars) {
+        const p = c.properties, props = [];
+        if (p.read) props.push('read'); if (p.write) props.push('write');
+        if (p.writeWithoutResponse) props.push('writeNR'); if (p.notify) props.push('notify');
+        if (p.indicate) props.push('indicate');
+        log('  特徵 ' + c.uuid + '  [' + props.join(',') + ']');
+        if (p.notify || p.indicate) {
+          try { await c.startNotifications(); c.addEventListener('characteristicvaluechanged', onNotify); notifyCount++; }
+          catch (e) { log('  訂閱失敗 ' + e.message); }
+        }
+        if (p.write || p.writeWithoutResponse) allWrite.push(c);
+      }
+    }
+    if (!allWrite.length) throw new Error('找不到可寫入的特徵');
+    // 預設:FFE0 服務優先(BLESPPCOM 透傳),其次 FFF0 的 FFF6
+    const pick = allWrite.find(c => c.service.uuid.startsWith('0000ffe0')) ||
+                 allWrite.find(c => c.uuid.startsWith('0000fff6')) || allWrite[0];
+    const sel = $('wrSel'); sel.innerHTML = '';
+    allWrite.forEach((c, i) => { const o = document.createElement('option'); o.value = i;
+      o.textContent = c.uuid.slice(4, 8).toUpperCase() + '(服務 ' + c.service.uuid.slice(4, 8).toUpperCase() + ')';
+      if (c === pick) o.selected = true; sel.appendChild(o); });
+    wrChar = pick;
+    log('寫入用:' + pick.uuid + ';已訂閱通知 ' + notifyCount + ' 個');
+}
+
 $('btnConnect').onclick = async () => {
   try {
     if (!navigator.bluetooth) { alert('這個瀏覽器不支援 Web Bluetooth,請用 Chrome(iPhone 用 Bluefy)。'); return; }
     dev = await navigator.bluetooth.requestDevice($('showAll').checked
-      ? { acceptAllDevices: true, optionalServices: [SVC] }
-      : { filters: [{ namePrefix: 'ZYC' }, { namePrefix: 'BLESPP' }], optionalServices: [SVC] });   // 原廠韌體時名稱 ZYCFWD;自寫韌體下可能顯示 BLESPPCOM
+      ? { acceptAllDevices: true, optionalServices: SVCS }
+      : { filters: [{ namePrefix: 'ZYC' }, { namePrefix: 'BLESPP' }], optionalServices: SVCS });   // 原廠韌體 ZYCFWD / 自寫韌體 BLESPPCOM(實測)
     dev.addEventListener('gattserverdisconnected', () => {
-      setStatus('已中斷'); wrChar = null; $('btnFlash').disabled = true; $('btnDisconnect').disabled = true; log('連線中斷');
+      setStatus('已中斷'); wrChar = null; if (!busy) $('btnFlash').disabled = true; $('btnDisconnect').disabled = true; log('連線中斷');
     });
     setStatus('連線中…');
-    const gatt = await dev.gatt.connect();
-    const svc = await gatt.getPrimaryService(SVC);
-    wrChar = await svc.getCharacteristic(WR);
-    const nt = await svc.getCharacteristic(NT);
-    await nt.startNotifications();
-    nt.addEventListener('characteristicvaluechanged', onNotify);
+    await setupGatt();
+
     setStatus('已連線:' + (dev.name || '裝置'), 'ok');
     $('btnDisconnect').disabled = false;
     $('btnFlash').disabled = !image;
@@ -200,29 +313,53 @@ $('btnFlash').onclick = async () => {
   if (!image || !wrChar || busy) return;
   busy = true; $('btnFlash').disabled = true;
   const t0 = performance.now();
+  const crc = crc32(image);
   try {
-    const crc = crc32(image);
-    log(`開始:${image.length} bytes,CRC ${crc.toString(16)}`);
-    let r = await request(frame(0x10, 0, [...le32(image.length), ...le32(crc)]), 5000, 3);
-    if (r.status !== 0) throw new Error('裝置拒絕開始(狀態 ' + r.status + ')');
-    let off = 0;
+    let off = -1;
+    // 先問進度:同一個檔案就續傳
+    const pr = await queryProgress();
+    if (pr && pr.active && pr.total === image.length && pr.crc === crc) {
+      off = pr.received; log(`續傳:板子已收到 ${off} bytes,從這裡接著傳`);
+    } else {
+      log(`開始:${image.length} bytes,CRC ${crc.toString(16)}`);
+      const fs = frame(0x10, 0, [...le32(image.length), ...le32(crc)]);
+      const r = await request(fs, 6000, 3);
+      if (r.status !== 0) throw new Error('裝置拒絕開始(狀態 ' + r.status + ')');
+      off = 0;
+    }
+    let recon = 0;
     while (off < image.length) {
-      const seq = Math.floor(off / CHUNK) & 0xff;
-      const chunk = image.slice(off, off + CHUNK);
-      r = await request(frame(0x11, seq, [...chunk]), 1500, 6);
-      if (r.status === 0) {
-        off = r.count;
-      } else if (r.status === 2) {
-        log('序號不同步,從 ' + r.count + ' 接續'); off = r.count;
-      } else {
-        throw new Error('寫入失敗(狀態 ' + r.status + ')');
+      try {
+        const seq = Math.floor(off / CHUNK) & 0xff;
+        const r = await request(frame(0x11, seq, [...image.slice(off, off + CHUNK)]), 1500, 4);
+        if (r.status === 0 || r.status === 2) {
+          if (r.status === 2) log('序號不同步,從 ' + r.count + ' 接續');
+          off = r.count;
+        } else {
+          throw new Error('寫入失敗(狀態 ' + r.status + ')');
+        }
+      } catch (e) {
+        if (String(e.message).startsWith('寫入失敗')) throw e;
+        if (++recon > 3) throw new Error('多次斷線,放棄');
+        log('沒有回應,檢查連線…');
+        if (!wrChar || !dev.gatt.connected) {
+          if (!await reconnect()) throw new Error('重新連線失敗');
+        }
+        let p2 = await queryProgress();
+        if (!p2) {   // 連線可能已經死了但瀏覽器還沒發現:強制重連再問一次
+          if (!await reconnect(true)) throw new Error('重新連線失敗');
+          p2 = await queryProgress();
+        }
+        if (!p2) throw new Error('查不到進度(板子可能重開機了,請重新開始)');
+        if (!p2.active || p2.total !== image.length || p2.crc !== crc) throw new Error('板子的更新狀態已重置(可能重開機),請重新開始');
+        off = p2.received; log(`從 ${off} bytes 續傳`);
       }
       const p = Math.floor(off * 100 / image.length);
       $('prog').value = p;
       $('pct').textContent = `${p}%(${off}/${image.length})`;
     }
     log('資料送完,驗證中…');
-    r = await request(frame(0x12, 0, []), 5000, 2);
+    const r = await request(frame(0x12, 0, []), 6000, 2);
     if (r.status !== 0) {
       const why = { 0x81: '未開始', 0x82: '寫入失敗', 0x83: '長度不符', 0x84: 'CRC 不符', 0x85: '向量表 SP 不對', 0x86: '向量表 Reset 不對' }[r.status] || r.status;
       throw new Error('驗證失敗:' + why);
@@ -231,10 +368,75 @@ $('btnFlash').onclick = async () => {
     setStatus('更新完成,裝置重開機中', 'ok');
     log(`驗證通過,搬移並重開機(共 ${sec} 秒)。聽到開機嗶聲就完成了。`);
   } catch (e) {
-    setStatus('更新失敗', 'bad'); log('失敗:' + e.message + '(燈的韌體沒有被改動,可以再試一次)');
+    setStatus('更新失敗', 'bad'); log('失敗:' + e.message + '(燈的韌體沒有被改動;再按一次「開始更新」會自動從斷點續傳)');
   } finally {
     busy = false; $('btnFlash').disabled = !(image && wrChar);
   }
+};
+
+$('wrSel').onchange = () => { wrChar = allWrite[Number($('wrSel').value)]; log('改用寫入特徵 ' + wrChar.uuid); };
+
+$('btnTest').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const f = frame(0x07, 0x00, []);
+  await send(f); log('送出 → ' + hex(f) + '(查詢狀態,等回應…)');
+  setTimeout(() => log('(3 秒到了;上面沒有「收到 ←」就代表板子的回應沒送回手機)'), 3000);
+};
+
+$('btnVer').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const f = frame(0x1f, 0x00, []);
+  await send(f); log('送出 → ' + hex(f) + '(查版本)');
+};
+
+$('btnLen').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  log('長度測試:送查詢指令 0x07,資料長度 0~11(整幀 9~20 bytes)');
+  const res = [];
+  for (const n of [0, 1, 3, 5, 7, 8, 9, 10, 11]) {
+    const f = frame(0x07, 0x00, new Array(n).fill(0));
+    const t = performance.now(); lastQ = 0;
+    await send(f);
+    await new Promise(r => setTimeout(r, 900));
+    const ok = lastQ > t;
+    res.push(`${f.length}B:${ok ? 'OK' : '無回應'}`);
+  }
+  log('結果:' + res.join('  '));
+};
+
+document.querySelectorAll('[data-diag]').forEach(b => b.onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  await send(frame(0x1d, Number(b.dataset.diag), [])); log(b.textContent + ' 送出,等回應…');
+});
+
+document.querySelectorAll('[data-rst]').forEach(b => b.onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  await send(frame(0x16, Number(b.dataset.rst), [])); log(b.textContent + ' 送出:按鈕會先嗶一聲(那是按鍵聲,不是開機聲)。約 0.5 秒後再聽有沒有第二聲短嗶 = 真的重開了,燈要亮。之後重新連線按「查版本」看開機秒數。');
+});
+
+let canTimer = null, canPrev = null;
+const TURN = ['無', '左', '右', '雙閃'], BS = ['無車', '有車', '緊急', 'SNA'];
+function showCan(d) {
+  const u16 = k => d[k] | d[k + 1] << 8, other = (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0;
+  const c = { '399': u16(4), '3F5': u16(6), '3C2': u16(8), '102': u16(10), '103': u16(12) };
+  const rate = k => canPrev ? ((c[k] - canPrev[k] + 65536) % 65536) + '/s' : '';
+  const orate = canPrev ? (other - canPrev.other) + '/s' : '';
+  const raw = o => Array.from(d.slice(o, o + 8), b => b.toString(16).padStart(2, '0')).join(' ');
+  $('can').textContent =
+`其他 ID 總幀數 ${other}  ${orate}   ← 一直是 0 = 完全收不到 CAN
+0x399 盲點/AP  ${c['399']} ${rate('399')}  [${raw(20)}]
+0x3F5 方向燈   ${c['3F5']} ${rate('3F5')}  [${raw(28)}]
+0x3C2 撥桿     ${c['3C2']} ${rate('3C2')}  [${raw(36)}]
+0x102/0x103 門 ${c['102']} / ${c['103']}
+解析:方向燈 ${TURN[d[14]] || d[14]}  左盲點 ${BS[d[15]] || d[15]}  右盲點 ${BS[d[16]] || d[16]}  AP ${d[17] ? '開' : '關'}  門 左${d[18] ? '開' : '關'} 右${d[19] ? '開' : '關'}`;
+  canPrev = { ...c, other };
+}
+$('btnCan').onclick = () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  if (canTimer) { clearInterval(canTimer); canTimer = null; $('btnCan').textContent = '開始監看'; return; }
+  canPrev = null;
+  canTimer = setInterval(() => { if (wrChar && !busy) send(frame(0x1e, 0, [])).catch(() => {}); }, 1000);
+  $('btnCan').textContent = '停止監看';
 };
 
 document.querySelectorAll('[data-sim]').forEach(b => b.onclick = async () => {
