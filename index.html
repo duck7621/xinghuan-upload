@@ -73,10 +73,11 @@
   <div class="hint" id="fileInfo">可直接選 SD 卡用的 zyc_n32_fwd_update_v2.bin,或 app.bin。</div>
   <div class="row" style="margin:10px 0">
     <button id="btnFlash" class="primary" disabled>開始更新</button>
+    <label><input type="checkbox" id="fastMode" checked> 快速模式(連續送,約 1 分鐘)</label>
     <span id="pct"></span>
   </div>
   <progress id="prog" max="100" value="0"></progress>
-  <div class="hint" style="margin-top:6px">更新中途斷線不會弄壞燈,重新連線再更新一次就好。只有最後「搬移」不到 1 秒內斷電才需要用 SD 卡救回。</div>
+  <div class="hint" style="margin-top:6px">快速模式出錯會自動改回一般模式繼續;也可以取消勾選,用一般模式(一次送一包,較慢但最保守)。<br>更新中途斷線不會弄壞燈,重新連線再更新一次就好。只有最後「搬移」不到 1 秒內斷電才需要用 SD 卡救回。</div>
 </section>
 
 <section>
@@ -90,29 +91,22 @@
     <button data-sim="6">左盲點緊急</button>
     <button data-sim="7">左轉＋左盲點</button>
     <button data-sim="8">AP 彩虹</button>
+    <button data-sim="10">前方碰撞警示</button>
+    <button data-sim="11">自動緊急煞車</button>
+    <button data-sim="12">哨兵警報(警車燈)</button>
+    <button data-sim="13">原廠氛圍燈 0x679(彩虹)</button>
+    <button data-sim="14">開門(測迎賓)</button>
+    <button data-sim="9">燈條位置測試(30秒)</button>
     <button data-sim="0">停止</button>
+    <br><b>麥克風測試</b>(按「開始」後 20 秒內敲板子/放音樂,看哪一支腳數字跳最大)<br>
+    <button id="micStart">開始 20 秒</button>
+    <button data-mic="0">用 PA0</button><button data-mic="1">用 PA2</button><button data-mic="2">用 PA4</button><button data-mic="3">用 PA5</button><button data-mic="4">用 PA6</button>
+    <br><b>App 指令紀錄</b>(先用官方 App 操作,斷線後再用這頁連線讀出;板子斷電會清掉)<br>
+    <button id="recRead">讀取 App 最近 8 筆指令</button>
+    <br><button id="diagSet">讀取存檔狀態</button>
+    <br><button data-swap="0">左右:預設</button>
+    <button data-swap="1">左右對調</button>
   </div>
-</section>
-
-<section>
-  <h2>flash 診斷(v2.8)</h2>
-  <div class="row">
-    <button data-diag="1">① RAM 執行測試</button>
-    <button data-diag="2">② 原廠方式抹 flash</button>
-    <button data-diag="3">③ RAM 版抹 flash</button>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <button data-rst="1">軟體重置測試</button>
-    <button data-rst="2">看門狗重置測試</button>
-    <button data-rst="3">跳轉測試(v2.13)</button>
-    <button data-rst="4">收時脈不跳測試(v2.18)</button>
-    <button data-rst="5">收時脈跳flash測試(v2.18)</button>
-    <button data-rst="6">⑥只改VTOR(v2.20)</button>
-    <button data-rst="7">⑦只換堆疊(v2.20)</button>
-    <button data-rst="8">⑧呼叫Reset(v2.20)</button>
-  </div>
-  <div class="hint" style="margin-top:6px">按下去會嗶一聲然後重開。重開成功會再聽到開機短嗶、燈亮;沒有 = 卡在 bootloader,斷電重開即可。</div>
-  <div class="hint" style="margin-top:6px">依序按 ①②③,每按一個等它回應再按下一個。②③ 會清掉設定記憶(無害)。</div>
 </section>
 
 <section>
@@ -124,6 +118,121 @@
   <div id="can" style="font-family:ui-monospace,Menlo,monospace;font-size:.82rem;white-space:pre;overflow:auto">(未開始)</div>
 </section>
 
+<section>
+  <h2>5. CAN 錄製(上車找訊號:上鎖、解鎖、開關門…)</h2>
+  <div class="hint">按「開始錄製」後去做動作,每做一個動作就按對應的標記按鈕。監看的 ID 內容一變就會記一筆。做完按「停止」,再按「下載 CSV」把檔案給 Claude。</div>
+  <button id="recStart">開始錄製</button>
+  <button id="recStartAll">開始錄製(全部 ID,找新訊號用)</button>
+  <button id="recStop">停止</button>
+  <button id="recCsv">下載 CSV</button>
+  <button id="recSeen">讀匯流排上出現過的 ID</button>
+  <br>
+  <b>標記:</b>
+  <button data-mark="解鎖">解鎖</button>
+  <button data-mark="開門">開門</button>
+  <button data-mark="關門">關門</button>
+  <button data-mark="上車坐好">上車坐好</button>
+  <button data-mark="打D檔">打 D 檔</button>
+  <button data-mark="打P檔">打 P 檔</button>
+  <button data-mark="下車">下車</button>
+  <button data-mark="上鎖">上鎖</button>
+  <button data-mark="車子睡著">車子睡著</button>
+  <button id="markCustom">自訂標記…</button>
+  <div id="recInfo" class="hint">尚未錄製</div>
+  <pre id="recTable" style="max-height:260px;overflow:auto;font-size:12px"></pre>
+</section>
+
+
+<section>
+  <h2>6. 休眠量測(耗電測試)</h2>
+  <div class="hint">查車子睡著時盒子有沒有一直吃電。</div>
+  <b>開機多久:</b> 按上面「2. 連線」區的「查版本」就會顯示開機秒數。<br>
+  <span class="hint">晚上照常鎖車離開,隔天早上連線按「查版本」:顯示十幾小時 = 車睡著盒子一直有電(要做休眠省電);顯示剛開機幾分鐘 = 盒子自己會斷電(不用做)。</span>
+  <br><br>
+  <b>PA8 切燈條電源測試(台架用):</b>
+  <button id="btnPa8">PA8 拉高 10 秒</button>
+  <span class="hint">按下後用三用電表量燈條黃線對黑線。10 秒內變 0V、燈熄 = PA8 就是燈條 4.8V 的開關(可做休眠切電);電壓不變 = 要另找切電方式。10 秒後自動恢復。</span>
+  <br><br>
+  <b>測試關藍牙(PC13):</b>
+  <button id="btnBleOff">關藍牙 15 秒</button>
+  <span class="hint">按下後藍牙會立刻斷線、手機掃不到這台裝置 = 關藍牙有效(這就是鎖車要藏起來的效果)。盒子會嗶一聲。15 秒後自動重新廣播、再嗶一聲,就能重新連回來。連線會斷是正常的。</span>
+  <br><br>
+  <b>讀無線位址(唯讀,不用 SWD):</b>
+  <button id="btnReadAddr">讀取地址</button>
+  <span class="hint">送 0x07/0x0B,讀韌體算好的無線 TX 位址欄位(RAM 0x2000178C)。需自寫韌體 v2.72 以上。只讀不寫、不動任何燈控。</span>
+  <div id="addrOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>摸晶片(第 1 版,唯讀不發射):</b>
+  <button id="btnRfProbe">摸晶片</button>
+  <span class="hint">送 0x07/0x0C,用 bit-bang 三線(PA15/PB7/PB3)跟門盒無線晶片 XN297LBW 講話:寫 RF_CH 讀回 + 讀預設暫存器。需自寫韌體 v2.73 以上。不發射、不碰 CE、零風險。RF_CH 讀回 0x4E = 摸到晶片、接線時序對。</span>
+  <div id="rfOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>試發射(第 2 版,真發射試點亮門板):</b>
+  <span class="hint">送 0x07/0x0D,init 晶片 + 從 UID 算位址 + 定時發 64-byte 封包。需自寫韌體 v2.74 以上。四片門板若亮(就算顏色怪/只亮一部分)= 位址對、封包格式大致對,之後調顏色。</span>
+  <div class="row" style="margin-top:6px">
+    顏色 <input type="color" id="rfColor" value="#ffffff">
+    <button data-rfc="ff0000">紅</button>
+    <button data-rfc="00ff00">綠</button>
+    <button data-rfc="0000ff">藍</button>
+    <button data-rfc="ffffff">白</button>
+    <button id="btnTxStart" class="primary">開始發射</button>
+    <button id="btnTxStop">停止</button>
+  </div>
+  <div id="txOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>掃通道(第 4 版,找頻偏):</b>
+  <span class="hint">需 v2.81 以上。從 0x46 掃到 0x56(原廠 0x4E 上下),每個通道發 ~1.6 秒。<b>盯著四片門板</b>,哪個通道一亮,畫面上顯示的通道號就是答案——代表我們載波有固定頻偏、該用那個通道。全程沒亮 = 頻偏不是整數通道、或不是頻率問題。</span>
+  <div class="row" style="margin-top:6px">
+    <button id="btnSweep" class="primary">開始掃通道</button>
+    <button id="btnSweepStop">停止</button>
+    <span id="sweepNow" style="font-weight:bold"></span>
+  </div>
+  <div id="sweepOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>RX 監聽(第 5 版,把這盒當接收機):</b>
+  <span class="hint">需 v2.82 以上。把這顆主控盒當接收機,聽指定位址/通道。用途:① 聽「車上原廠主控」發的封包 → 證明這套設定收得到原廠(基準);② 聽「刷我們韌體的主控」發的 → 若收得到原廠卻收不到我們,就在桌上重現了 bug。開始後每秒自動讀一次,顯示收到幾包 + 最後一包內容。</span>
+  <div class="row" style="margin-top:6px">
+    位址 <input id="rxAddr" value="4A72" size="6" style="width:70px">
+    通道 0x<input id="rxCh" value="4E" size="2" style="width:40px">
+    <button id="btnRxStart" class="primary">開始監聽</button>
+    <button id="btnRxStop">停止</button>
+  </div>
+  <div id="rxOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>原廠重播(第 6 版,比照原廠點亮門板):</b>
+  <span class="hint">需 v2.85 以上。原封不動重播真實原廠一整輪(0x60~0x66 七段 + 0x80~0x82 心跳,8ms 一包),可設目標位址——台架門板配對到哪個位址就填哪個(例如 4E72),車上門板填 4A72。這是「發射內容比照原廠」的決定性測試:門板若亮,代表我們的發射+格式都對了。</span>
+  <div class="row" style="margin-top:6px">
+    位址 <input id="rpAddr" value="4A72" size="6" style="width:70px">
+    通道 0x<input id="rpCh" value="4E" size="2" style="width:40px">
+    <button id="btnReplay" class="primary">開始重播原廠</button>
+    <button id="btnReplayStop">停止</button>
+  </div>
+  <div id="rpOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>Live-edit 幀播放器(v2.89,邊用邊改不重刷):</b>
+  <span class="hint">需 v2.89 以上。把任意幀(每行 64 個 hex byte,最多 12 行)上傳到韌體 RAM slot,循環送出。另一邊像素引擎產什麼幀都能貼進來即時測。勾「自動蓋 checksum」的話,每幀第 64 byte 會由韌體用已確認公式自動補(貼的時候 checksum 可留任意值)。每幀分 8 塊 BLE 寫,9600 baud 慢,12 幀約數秒。</span>
+  <div class="row" style="margin-top:6px">
+    位址 <input id="lpAddr" value="4A72" size="6" style="width:70px">
+    通道 0x<input id="lpCh" value="4E" size="2" style="width:40px">
+    間隔 <input id="lpItv" value="8" size="3" style="width:46px">ms
+    <label><input type="checkbox" id="lpAuto"> 自動蓋 checksum</label>
+  </div>
+  <textarea id="lpFrames" rows="6" style="width:100%;font-family:monospace;font-size:12px;margin-top:6px" placeholder="每行一幀,64 個 hex byte。例如貼入像素引擎產生的場景。"></textarea>
+  <div class="row" style="margin-top:6px">
+    <button id="btnLpFill">填入原廠場景(10 幀)</button>
+    <button id="btnLpUpload">上傳到 RAM</button>
+    <button id="btnLpPlay" class="primary">開始播放</button>
+    <button id="btnLpStop">停止</button>
+  </div>
+  <div id="lpOut" class="hint" style="margin-top:6px"></div>
+  <br><br>
+  <b>暫存器讀回(第 3 版,診斷解鎖/寫入是否生效):</b>
+  <button id="btnRegDump">讀回暫存器</button>
+  <span class="hint">送 0x07/0x0F,init 後把 XN297L 暫存器全部讀回來。需自寫韌體 v2.80 以上。不發射。用來確認 0x73 解鎖後那幾個擴充暫存器(控制調變/校正)是否真的寫進去了——若讀回不是期望值,就是空中格式對不上門板的原因。</span>
+  <div id="regOut" class="hint" style="margin-top:6px"></div>
+</section>
+
+
 <div id="log"></div>
 
 <script>
@@ -134,6 +243,14 @@ let progWaiter = null;
 const CHUNK = 11;                 // 原廠解析器整幀 ≤ 20 bytes → LEN ≤ 11
 const APP_BASE = 0x08004000, APP_MAX = 50 * 1024;
 let dev = null, wrChar = null, rxBuf = [], waiter = null, image = null, busy = false;
+let addrWaiter = null;   // v2.72 讀無線位址
+let rfWaiter = null;     // v2.73 摸晶片
+let txWaiter = null;     // v2.74 試發射
+let regWaiter = null;    // v2.80 暫存器讀回
+let rxWaiter = null;     // v2.82 RX 監聽
+let rpWaiter = null;     // v2.85 原廠重播
+let lpWaiter = null;     // v2.89 live-edit 播放器(0x15 上傳 / 0x16 播放)
+let lpFrameCount = 0;    // 已上傳的幀數
 
 const $ = id => document.getElementById(id);
 function log(s) { const l = $('log'); l.textContent += s + '\n'; l.scrollTop = l.scrollHeight; }
@@ -154,7 +271,7 @@ const le32 = v => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0
 
 function onNotify(ev) {
   const v = new Uint8Array(ev.target.value.buffer);
-  log('收到 ← ' + hex(v));
+  if (!recOn && !ackHook) log('收到 ← ' + hex(v));   // 錄製、快速更新時不逐筆顯示
   rxBuf.push(...v);
   for (;;) {
     let i = rxBuf.findIndex((b, k) => b === 0xf5 && rxBuf[k + 1] === 0xcc);
@@ -167,12 +284,81 @@ function onNotify(ev) {
     const f = rxBuf.slice(0, total); rxBuf = rxBuf.slice(total);
     if (f[total - 2] !== 0xf5 || f[total - 1] !== 0xdd) continue;
     if (f[2] === 0x07) lastQ = performance.now();
+    if (f[2] === 0x07 && f[3] === 0x0b && addrWaiter) {   // v2.72 讀無線位址回覆(sub 0x0B)
+      const w = addrWaiter; addrWaiter = null; w({ len, data: f.slice(5, 5 + len) });
+      continue;
+    }
+    if (f[2] === 0x07 && f[3] === 0x0c && rfWaiter) {   // v2.73 摸晶片回覆(sub 0x0C)
+      const w = rfWaiter; rfWaiter = null; w({ len, data: f.slice(5, 5 + len) });
+      continue;
+    }
+    if (f[2] === 0x07 && f[3] === 0x0d && txWaiter) {   // v2.74 試發射回覆(sub 0x0D)
+      const w = txWaiter; txWaiter = null; w({ len, data: f.slice(5, 5 + len) });
+      continue;
+    }
+    if (f[2] === 0x07 && f[3] === 0x0f && regWaiter) {   // v2.80 暫存器讀回(sub 0x0F)
+      const w = regWaiter; regWaiter = null; w({ len, data: f.slice(5, 5 + len) });
+      continue;
+    }
+    if (f[2] === 0x07 && (f[3] === 0x11 || f[3] === 0x12 || f[3] === 0x13) && rxWaiter) {   // v2.82 RX 監聽
+      const w = rxWaiter; rxWaiter = null; w({ sub: f[3], len, data: f.slice(5, 5 + len) });
+      continue;
+    }
+    if (f[2] === 0x07 && (f[3] === 0x15 || f[3] === 0x16) && lpWaiter) {   // v2.89 live-edit
+      const w = lpWaiter; lpWaiter = null; w({ sub: f[3], len, data: f.slice(5, 5 + len) });
+      return;
+    }
+    if (f[2] === 0x07 && f[3] === 0x14 && rpWaiter) {   // v2.85 原廠重播
+      const w = rpWaiter; rpWaiter = null; w({ len, data: f.slice(5, 5 + len) });
+      continue;
+    }
+    if (f[2] === 0x22) {
+      const d = f.slice(5, 5 + len), u32 = k => (d[k] | d[k+1] << 8 | d[k+2] << 16 | d[k+3] << 24) >>> 0;
+      if (f[3] === 0x00 && len >= 4) { const ms = u32(0); log(`開機 ${ms} ms(約 ${(ms/3600000).toFixed(1)} 小時)`); }
+      else if (f[3] === 0x01) log('PA8 已拉高,10 秒內量燈條電壓;時間到會自動恢復。');
+      else if (f[3] === 0x02) log('PA8 已恢復。');
+      continue;
+    }
     if (f[2] === 0x1e && len >= 44) { showCan(f.slice(5, 5 + len)); continue; }
+    if (f[2] === 0x21 && len >= 11) { recFrame(f.slice(5, 5 + len)); continue; }
+    if (f[2] === 0x20) {
+      const d = Array.from(f.slice(5, 5 + len));
+      if (f[3] === 0x02) { for (let i = 1; i + 3 < d.length; i += 4) seenList.push([d[i] | d[i + 1] << 8, d[i + 2] | d[i + 3] << 8]); }
+      if (f[3] === 0x03) {
+        seenList.sort((a, b) => a[0] - b[0]);
+        log(`匯流排上出現過 ${d[0]} 個 ID:` + seenList.map(x => '0x' + x[0].toString(16).toUpperCase().padStart(3, '0') + '×' + x[1]).join(' '));
+        recRows.push([new Date().toISOString(), 'SEEN', '', seenList.map(x => x[0].toString(16)).join(' '), '']);
+      }
+      continue;
+    }
     if (f[2] === 0x1d && len >= 16) {
       const d = f.slice(5, 5 + len), u32 = k => (d[k] | d[k+1] << 8 | d[k+2] << 16 | d[k+3] << 24) >>> 0;
       const name = ['', '① RAM 執行', '② 原廠方式抹除', '③ RAM 版抹除'][f[3]] || f[3];
       const r = u32(0), ok = f[3] === 1 ? r === 0x4891 : r === 0;
       log(`${name}:結果 0x${r.toString(16)} ${ok ? '✔ 正常' : '✘ 異常'},耗時 ${u32(4)} ms,STS=0x${u32(8).toString(16)} CTRL=0x${u32(12).toString(16)}`);
+      continue;
+    }
+    if (f[2] === 0x1a) {
+      if (f[3] === 0xff) { log('App 指令紀錄:沒有資料(板子重開後還沒收到 App 指令)'); continue; }
+      const d = Array.from(f.slice(5, 5 + Math.min(len, 16)));
+      const n = Math.min(d[2], 13), h = x => x.toString(16).padStart(2, '0').toUpperCase();
+      log(`紀錄 ${f[3] + 1}:${h(d[0])} ${h(d[1])} | 資料 ${d.slice(3, 3 + n).map(h).join(' ') || '(無)'}`);
+      continue;
+    }
+    if (f[2] === 0x1c && len >= 36) {
+      const d = Array.from(f.slice(5, 5 + 36));
+      const mark = ['.', 'O', 'X', '#'];
+      log('存檔格(. 空 O 新版正確 X 新版損壞 # 舊版):' + d.slice(0, 32).map(x => mark[x] || '?').join(''));
+      log(`舊版正確筆數 ${d[32]},最後寫入結果 ${d[33]}(0=成功),本次開機寫入 ${d[34]} 次,開機載入來源 ${['無(用預設)', '新版存檔', '舊版升級'][d[35]] || d[35]}`);
+      if (len >= 40) { const e = Array.from(f.slice(5 + 36, 5 + 40)); log(`抹除 ${e[0]} 次,抹除結果 ${e[1]},偵測到變更 ${e[2]} 次,等待寫入 ${e[3]}`); }
+      if (len >= 43) { const g = Array.from(f.slice(5 + 40, 5 + 43)); log(`最後變更:第 ${g[0]} byte,${g[1]} → ${g[2]}`); }
+      continue;
+    }
+    if (f[2] === 0x1b) { log(f[5] === 2 ? '亮度測試:已開啟(4 格依序填 10/20/30/40)' : f[5] ? '幻彩頁顯示測試:已開啟(第 2~9 格依序填 1~8)' : '顯示測試:已取消'); continue; }
+    if (f[2] === 0x19 && len >= 12) {
+      const d = f.slice(5, 5 + len), u16 = k => d[k] | d[k+1] << 8;
+      const names = ['PA0', 'PA2', 'PA4', 'PA5', 'PA6'];
+      log('麥克風 ' + names.map((n, i) => `${n}:${u16(i * 2)}`).join('  ') + `  | 音樂用 ${names[d[10]] || d[10]},音量 ${d[11]}`);
       continue;
     }
     if (f[2] === 0x1f && len >= 30) {
@@ -187,12 +373,49 @@ function onNotify(ev) {
       const w = progWaiter; progWaiter = null; w({ active: f[3], total: u32(0), received: u32(4), crc: u32(8) });
       continue;
     }
+    if (f[2] === 0x13 && ackHook) {
+      const d = f.slice(5, 5 + len);
+      const count = len >= 4 ? (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0 : 0;
+      ackHook(f[3], count);
+      continue;
+    }
     if (f[2] === 0x13 && waiter) {
       const d = f.slice(5, 5 + len);
       const count = len >= 4 ? (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0 : 0;
       const w = waiter; waiter = null; w({ status: f[3], count });
     }
   }
+}
+
+// v2.50 快速模式:一次讓最多 WIN 包在路上,不用每包等回覆(9600 baud 被塞滿 → 約 1 分鐘)
+let ackHook = null;
+const WIN = 10;
+async function fastSend(startOff, onProg) {
+  let off = startOff, acked = startOff, resync = false, fail = null, last = performance.now(), wake = null;
+  ackHook = (st, cnt) => {
+    last = performance.now();
+    if (st === 0 || st === 2) { if (cnt > acked) acked = cnt; if (st === 2) resync = true; }
+    else fail = st;
+    if (wake) { const w = wake; wake = null; w(); }
+  };
+  try {
+    while (acked < image.length) {
+      if (fail !== null) throw new Error('寫入失敗(狀態 ' + fail + ')');
+      if (resync) {   // 有包掉了:等路上的包都回來,再從板子收到的位置重送
+        await new Promise(r => setTimeout(r, 400));
+        resync = false; off = acked;
+      }
+      while (off < image.length && off - acked < WIN * CHUNK) {
+        const seq = Math.floor(off / CHUNK) & 0xff;
+        await send(frame(0x11, seq, [...image.slice(off, off + CHUNK)]));
+        off += CHUNK;
+      }
+      await new Promise(r => { wake = r; setTimeout(() => { if (wake === r) { wake = null; r(); } }, 300); });
+      if (performance.now() - last > 2000) throw new Error('timeout');
+      onProg(acked);
+    }
+    return acked;
+  } finally { ackHook = null; }
 }
 
 function waitAck(ms) {
@@ -279,6 +502,7 @@ $('btnConnect').onclick = async () => {
       : { filters: [{ namePrefix: 'ZYC' }, { namePrefix: 'BLESPP' }], optionalServices: SVCS });   // 原廠韌體 ZYCFWD / 自寫韌體 BLESPPCOM(實測)
     dev.addEventListener('gattserverdisconnected', () => {
       setStatus('已中斷'); wrChar = null; if (!busy) $('btnFlash').disabled = true; $('btnDisconnect').disabled = true; log('連線中斷');
+      if (recOn) recRows.push([((performance.now() - recT0) / 1000).toFixed(2), 'DISCONNECT', '', '', '']);
     });
     setStatus('連線中…');
     await setupGatt();
@@ -327,9 +551,19 @@ $('btnFlash').onclick = async () => {
       if (r.status !== 0) throw new Error('裝置拒絕開始(狀態 ' + r.status + ')');
       off = 0;
     }
-    let recon = 0;
+    let recon = 0, fast = $('fastMode').checked;
+    const showProg = o => { const p = Math.floor(o * 100 / image.length); $('prog').value = p; $('pct').textContent = `${p}%(${o}/${image.length})`; };
+    if (fast) log('快速模式');
     while (off < image.length) {
       try {
+        if (fast) {
+          try { off = await fastSend(off, showProg); continue; }
+          catch (e) {
+            if (String(e.message).startsWith('寫入失敗')) throw e;
+            fast = false; log('快速模式沒有回應,改用一般模式');
+            throw e;
+          }
+        }
         const seq = Math.floor(off / CHUNK) & 0xff;
         const r = await request(frame(0x11, seq, [...image.slice(off, off + CHUNK)]), 1500, 4);
         if (r.status === 0 || r.status === 2) {
@@ -431,6 +665,303 @@ function showCan(d) {
 解析:方向燈 ${TURN[d[14]] || d[14]}  左盲點 ${BS[d[15]] || d[15]}  右盲點 ${BS[d[16]] || d[16]}  AP ${d[17] ? '開' : '關'}  門 左${d[18] ? '開' : '關'} 右${d[19] ? '開' : '關'}`;
   canPrev = { ...c, other };
 }
+$('btnPa8').onclick = async () => { await send(frame(0x22, 1, [])); log('PA8 拉高 10 秒,量燈條黃線電壓…'); };
+$('btnBleOff').onclick = async () => { try { await send(frame(0x22, 3, [])); } catch(e){} log('關藍牙 15 秒:連線會斷、裝置會消失;15 秒後自動恢復再重新連線。'); };
+$('btnReadAddr').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const out = $('addrOut'); out.textContent = '讀取中…';
+  const p = new Promise((res) => {
+    const t = setTimeout(() => { addrWaiter = null; res(null); }, 2500);
+    addrWaiter = r => { clearTimeout(t); res(r); };
+  });
+  try { await send(frame(0x07, 0x0b, [])); }
+  catch (e) { addrWaiter = null; out.innerHTML = '<span class="bad">送出失敗:' + e.message + '</span>'; return; }
+  const r = await p;
+  if (!r) { out.innerHTML = '<span class="bad">讀取失敗:逾時(板子沒回應,或韌體版本過舊,需 v2.72 以上)</span>'; return; }
+  if (r.len !== 8) { out.innerHTML = `<span class="bad">讀取失敗:長度不對(收到 ${r.len},預期 8)</span>`; return; }
+  const d = r.data, h = x => x.toString(16).toUpperCase().padStart(2, '0');
+  const le = (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0;   // 欄位 32-bit 值(記憶體原始序 LE)
+  const be = [d[4], d[5], d[6], d[7]];                              // 射頻位址序(BE)
+  out.innerHTML = `欄位 32-bit 值 0x${le.toString(16).toUpperCase().padStart(8, '0')}` +
+    ` ｜ 位址 bytes(射頻序) [${be.map(h).join(' ')}]` +
+    `<br><span class="hint">原始序(LE) ${Array.from(d.slice(0, 4), h).join(' ')} ｜ ※ 尚未實車驗證是否為最終 TX 位址</span>`;
+  log('讀無線位址 ← LE原始 ' + Array.from(d.slice(0, 4), h).join(' ') + ' | 射頻序 ' + be.map(h).join(' '));
+};
+$('btnRfProbe').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const out = $('rfOut'); out.textContent = '摸晶片中…';
+  const p = new Promise((res) => {
+    const t = setTimeout(() => { rfWaiter = null; res(null); }, 2500);
+    rfWaiter = r => { clearTimeout(t); res(r); };
+  });
+  try { await send(frame(0x07, 0x0c, [])); }
+  catch (e) { rfWaiter = null; out.innerHTML = '<span class="bad">送出失敗:' + e.message + '</span>'; return; }
+  const r = await p;
+  if (!r) { out.innerHTML = '<span class="bad">失敗:逾時(板子沒回應,或韌體版本過舊,需 v2.73 以上)</span>'; return; }
+  if (r.len !== 8) { out.innerHTML = `<span class="bad">失敗:長度不對(收到 ${r.len},預期 8)</span>`; return; }
+  const d = r.data, h = x => x.toString(16).toUpperCase().padStart(2, '0');
+  const pass = (d[4] === 0x4e && d[5] === 0x15 && d[6] === 0x4e);
+  out.innerHTML =
+    `RF_CH 寫0x4E讀回 <b>${h(d[4])}</b>、寫0x15讀回 <b>${h(d[5])}</b>、還原0x4E讀回 <b>${h(d[6])}</b>` +
+    `<br>預設暫存器:STATUS ${h(d[0])}、CONFIG ${h(d[1])}、EN_AA ${h(d[2])}(預設3F)、SETUP_AW ${h(d[3])}(預設03)` +
+    (pass
+      ? `<br><span class="ok">✔ 摸到晶片了!三線 bit-bang 通、XN297LBW 有回應。可以往第 2 版(真發射)推。</span>`
+      : `<br><span class="bad">✘ 讀回不對(RF_CH 不是 0x4E/0x15)。可能接線/時序/腳位要調。把這行數字給 Claude 判。</span>`);
+  log('摸晶片 ← ' + Array.from(d, h).join(' ') + (pass ? '  [PASS]' : '  [FAIL]'));
+};
+document.querySelectorAll('[data-rfc]').forEach(b => b.onclick = () => { $('rfColor').value = '#' + b.dataset.rfc; });
+$('btnTxStart').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const hx = $('rfColor').value.replace('#', '');
+  const r = parseInt(hx.slice(0, 2), 16), g = parseInt(hx.slice(2, 4), 16), b = parseInt(hx.slice(4, 6), 16);
+  const out = $('txOut'); out.textContent = '啟動發射中…';
+  const p = new Promise((res) => { const t = setTimeout(() => { txWaiter = null; res(null); }, 2500); txWaiter = x => { clearTimeout(t); res(x); }; });
+  try { await send(frame(0x07, 0x0d, [1, r, g, b])); }
+  catch (e) { txWaiter = null; out.innerHTML = '<span class="bad">送出失敗:' + e.message + '</span>'; return; }
+  const rr = await p;
+  if (!rr) { out.innerHTML = '<span class="bad">失敗:逾時(板子沒回應,或韌體過舊,需 v2.74 以上)</span>'; return; }
+  const dd = rr.data, hh = x => x.toString(16).toUpperCase().padStart(2, '0');
+  const okChip = dd[0] === 1, txds = dd[4] === 1;
+  out.innerHTML =
+    `${okChip ? '<span class="ok">✔ 摸到晶片</span>' : '<span class="bad">✘ init 沒回 0x4E</span>'}` +
+    ` ｜ 位址 A=${hh(dd[1])} B=${hh(dd[2])} → 上空 [00 00 ${hh(dd[1])} ${hh(dd[2])}]` +
+    `<br>${txds ? '<span class="ok">✔ TX_DS=1 晶片完成發射(有上空中)</span>' : '<span class="bad">✘ TX_DS=0 晶片沒完成發射(沒上空中)</span>'}` +
+    `<br>CONFIG ${hh(dd[3])}(要含 PWR_UP)、STATUS ${hh(dd[5])}、FEATURE ${hh(dd[6])}、RF_SETUP ${hh(dd[7])}` +
+    `<br>TX_ADDR 讀回 ${hh(dd[8])} ${hh(dd[9])} ${hh(dd[10])} ${hh(dd[11])}(應 00 00 ${hh(dd[1])} ${hh(dd[2])})` +
+    `<br>已開始每 30ms 發射。<b>看四片門板會不會亮</b>(R${r} G${g} B${b})。把這整段數字回報給 Claude。`;
+  log(`試發射 ← ${Array.from(dd, hh).join(' ')}`);
+};
+$('btnTxStop').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  try { await send(frame(0x07, 0x0d, [0])); } catch (e) {}
+  $('txOut').innerHTML = '已送停止。';
+  log('試發射停止');
+};
+
+let sweepTimer = null;
+$('btnSweep').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  if (sweepTimer) return;
+  const hx = $('rfColor').value.replace('#', '');
+  const r = parseInt(hx.slice(0, 2), 16), g = parseInt(hx.slice(2, 4), 16), b = parseInt(hx.slice(4, 6), 16);
+  const chans = [];
+  for (let c = 0x46; c <= 0x56; c++) chans.push(c);
+  let idx = 0;
+  $('sweepOut').innerHTML = '掃描中…盯著門板,哪個通道亮了就記下畫面顯示的通道號。';
+  log('開始掃通道 0x46~0x56');
+  const step = async () => {
+    const ch = chans[idx % chans.length];
+    const hh = x => x.toString(16).toUpperCase().padStart(2, '0');
+    $('sweepNow').textContent = `目前通道 0x${hh(ch)}` + (ch === 0x4E ? '(原廠)' : '');
+    try { await send(frame(0x07, 0x0d, [1, r, g, b, ch])); } catch (e) {}
+    log('掃到通道 0x' + hh(ch));
+    idx++;
+  };
+  await step();
+  sweepTimer = setInterval(step, 1600);
+};
+$('btnSweepStop').onclick = async () => {
+  if (sweepTimer) { clearInterval(sweepTimer); sweepTimer = null; }
+  if (wrChar) { try { await send(frame(0x07, 0x0d, [0])); } catch (e) {} }
+  $('sweepNow').textContent = '';
+  $('sweepOut').innerHTML = '已停止掃描。';
+  log('停止掃通道');
+};
+
+let rxTimer = null;
+function sendRx(sub, payload) {
+  return new Promise(async (res) => {
+    const t = setTimeout(() => { rxWaiter = null; res(null); }, 2500);
+    rxWaiter = x => { clearTimeout(t); res(x); };
+    try { await send(frame(0x07, sub, payload || [])); } catch (e) { clearTimeout(t); rxWaiter = null; res(null); }
+  });
+}
+$('btnRxStart').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  if (rxTimer) return;
+  const addr = $('rxAddr').value.replace(/[^0-9a-fA-F]/g, '').padStart(4, '0');
+  const a = parseInt(addr.slice(0, 2), 16), b = parseInt(addr.slice(2, 4), 16);
+  const ch = parseInt($('rxCh').value.replace(/[^0-9a-fA-F]/g, '') || '4e', 16);
+  const hh = x => x.toString(16).toUpperCase().padStart(2, '0');
+  $('rxOut').innerHTML = '啟動監聽中…';
+  const r = await sendRx(0x11, [ch, a, b]);
+  if (!r) { $('rxOut').innerHTML = '<span class="bad">啟動失敗(韌體需 v2.82+)</span>'; return; }
+  log(`RX 監聽啟動 ch=0x${hh(ch)} addr=00 00 ${hh(a)} ${hh(b)} ← ${Array.from(r.data, hh).join(' ')}`);
+  // 每秒自動 poll
+  const poll = async () => {
+    const p = await sendRx(0x12);
+    if (!p) return;
+    const d = p.data;
+    const cnt = (d[0] << 8) | d[1], status = d[2], on = d[3];
+    const pay = d.slice(4);
+    const got = cnt > 0;
+    $('rxOut').innerHTML =
+      `${got ? '<span class="ok">收到 ' + cnt + ' 包!</span>' : '<span class="bad">收到 0 包</span>'}` +
+      ` ｜ STATUS=${hh(status)} ｜ 監聽中=${on}` +
+      (got ? `<br>最後一包前 38 byte:<br>${Array.from(pay, hh).join(' ')}` : '<br>(還沒收到任何封包——確認對方正在發、位址/通道對)');
+    if (got) log('RX 收到 ' + cnt + ' 包,最後:' + Array.from(pay, hh).join(' '));
+  };
+  await poll();
+  rxTimer = setInterval(poll, 1000);
+};
+$('btnRxStop').onclick = async () => {
+  if (rxTimer) { clearInterval(rxTimer); rxTimer = null; }
+  await sendRx(0x13);
+  $('rxOut').innerHTML += '<br>已停止監聽。';
+  log('RX 監聽停止');
+};
+
+$('btnReplay').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const addr = $('rpAddr').value.replace(/[^0-9a-fA-F]/g, '').padStart(4, '0');
+  const a = parseInt(addr.slice(0, 2), 16), b = parseInt(addr.slice(2, 4), 16);
+  const ch = parseInt($('rpCh').value.replace(/[^0-9a-fA-F]/g, '') || '4e', 16);
+  const hh = x => x.toString(16).toUpperCase().padStart(2, '0');
+  $('rpOut').textContent = '啟動原廠重播中…';
+  const p = new Promise(res => { const t = setTimeout(() => { rpWaiter = null; res(null); }, 2500); rpWaiter = x => { clearTimeout(t); res(x); }; });
+  try { await send(frame(0x07, 0x14, [1, ch, a, b])); }
+  catch (e) { rpWaiter = null; $('rpOut').innerHTML = '<span class="bad">送出失敗:' + e.message + '</span>'; return; }
+  const r = await p;
+  if (!r) { $('rpOut').innerHTML = '<span class="bad">啟動失敗(韌體需 v2.85+)</span>'; return; }
+  const d = r.data;
+  $('rpOut').innerHTML = `<span class="ok">原廠重播中</span> ｜ 位址 00 00 ${hh(a)} ${hh(b)}、通道 0x${hh(ch)} ｜ init_ok=${d[3]}(A=${hh(d[1])} B=${hh(d[2])})<br>每 8ms 送一段,輪送 60~66+80~82。<b>看門板燈條會不會亮</b>。`;
+  log('原廠重播啟動 ← ' + Array.from(d, hh).join(' '));
+};
+$('btnReplayStop').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  try { await send(frame(0x07, 0x14, [0])); } catch (e) {}
+  $('rpOut').innerHTML += '<br>已停止。';
+  log('原廠重播停止');
+};
+
+// ===== v2.89 live-edit 幀播放器 =====
+const ORIG_SCENE = [
+  "60 4C 4C 4C 33 00 00 14 00 00 11 00 00 0F 00 00 0C 00 00 0A 00 00 07 00 00 05 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 00 00 00 00 00 00 02 00 0E 00 00 0E 00 00 A4",
+  "61 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4C 4C 4C 00 33 00 00 14 00 00 11 00 00 0F 00 00 0C 00 00 0A 00 00 07 00 00 05 00 00 02 00 64 40 06 78 78 00 00 00 6A",
+  "62 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4C 4C 4C 00 00 33 02 00 10 00 00 10 00 00 A7",
+  "63 00 00 14 00 00 11 00 00 0F 00 00 0C 00 00 0A 00 00 07 00 00 05 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 02 00 00 00 00 00 00 00 00 00 00 00 00 68 90 06 78 78 00 00 00 B5",
+  "64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4C 4C 4C 33 33 00 14 14 00 02 00 4C 00 00 4C 00 00 70",
+  "65 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4C 4C 4C 33 33 00 14 14 00 94 40 06 78 78 00 00 00 A1",
+  "66 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4C 4C 4C 33 33 00 14 14 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 00 4C 00 00 4C 00 00 72",
+  "80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 80",
+  "81 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04 40 05 49 49 00 00 00 5C",
+  "82 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 82"
+].join("\n");
+
+function parseFrames(text) {
+  const lines = text.trim().split(/\n+/).filter(l => l.trim());
+  const frames = [];
+  for (const line of lines) {
+    const bytes = line.trim().split(/[\s,]+/).map(x => parseInt(x, 16));
+    if (bytes.length !== 64 || bytes.some(v => isNaN(v) || v < 0 || v > 255))
+      throw new Error('每行需 64 個 0~FF hex,這行有 ' + bytes.length + ' 個');
+    frames.push(bytes);
+  }
+  return frames;
+}
+
+function lpSend(sub, payload) {
+  return new Promise(res => {
+    const t = setTimeout(() => { lpWaiter = null; res(null); }, 2500);
+    lpWaiter = x => { clearTimeout(t); res(x); };
+    send(frame(0x07, sub, payload)).catch(() => { clearTimeout(t); lpWaiter = null; res(null); });
+  });
+}
+
+$('btnLpFill').onclick = () => {
+  $('lpFrames').value = ORIG_SCENE;
+  lpFrameCount = 0;
+  $('lpOut').textContent = '已填入原廠 10 幀場景。上傳後播放應與「原廠重播」同效果(驗證 live 路徑)。';
+};
+
+$('btnLpUpload').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  let frames;
+  try { frames = parseFrames($('lpFrames').value); }
+  catch (e) { $('lpOut').innerHTML = '<span class="bad">解析失敗:' + e.message + '</span>'; return; }
+  if (!frames.length) { $('lpOut').innerHTML = '<span class="bad">沒有幀</span>'; return; }
+  if (frames.length > 12) { $('lpOut').innerHTML = '<span class="bad">最多 12 幀(目前 ' + frames.length + ')</span>'; return; }
+  const out = $('lpOut');
+  lpFrameCount = 0;
+  for (let s = 0; s < frames.length; s++) {
+    for (let c = 0; c < 8; c++) {
+      const chunk = Array.from(frames[s].slice(c * 8, c * 8 + 8));
+      out.textContent = '上傳中… 幀 ' + s + '/' + (frames.length - 1) + ' 塊 ' + c + '/7';
+      const r = await lpSend(0x15, [s, c, ...chunk]);
+      if (!r || r.data[0] !== 1) { out.innerHTML = '<span class="bad">幀 ' + s + ' 塊 ' + c + ' 上傳失敗(韌體需 v2.89+)</span>'; return; }
+    }
+  }
+  lpFrameCount = frames.length;
+  out.innerHTML = '<span class="ok">已上傳 ' + frames.length + ' 幀到 RAM</span>,按「開始播放」。';
+  log('live-edit 上傳 ' + frames.length + ' 幀完成');
+};
+
+$('btnLpPlay').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  if (!lpFrameCount) { $('lpOut').innerHTML = '<span class="bad">請先上傳幀</span>'; return; }
+  const addr = $('lpAddr').value.replace(/[^0-9a-fA-F]/g, '').padStart(4, '0');
+  const a = parseInt(addr.slice(0, 2), 16), b = parseInt(addr.slice(2, 4), 16);
+  const ch = parseInt($('lpCh').value.replace(/[^0-9a-fA-F]/g, '') || '4e', 16);
+  let itv = parseInt($('lpItv').value, 10); if (isNaN(itv) || itv < 1) itv = 8; if (itv > 255) itv = 255;
+  const auto = $('lpAuto').checked ? 1 : 0;
+  const hh = x => x.toString(16).toUpperCase().padStart(2, '0');
+  $('lpOut').textContent = '啟動播放中…';
+  const r = await lpSend(0x16, [1, lpFrameCount, ch, a, b, itv, auto]);
+  if (!r) { $('lpOut').innerHTML = '<span class="bad">啟動失敗(韌體需 v2.89+)</span>'; return; }
+  const d = r.data;
+  $('lpOut').innerHTML = '<span class="ok">播放中</span> ｜ ' + lpFrameCount + ' 幀 @ ' + itv + 'ms ｜ 位址 00 00 ' + hh(a) + ' ' + hh(b) + '、通道 0x' + hh(ch) + (auto ? '、自動 checksum' : '') + ' ｜ init_ok=' + d[3] + '(A=' + hh(d[1]) + ' B=' + hh(d[2]) + ')';
+  log('live-edit 播放啟動 ← ' + Array.from(d, hh).join(' '));
+};
+
+$('btnLpStop').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  await lpSend(0x16, [0]);
+  $('lpOut').innerHTML += '<br>已停止。';
+  log('live-edit 播放停止');
+};
+
+$('btnRegDump').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const out = $('regOut'); out.textContent = '讀回中…';
+  const p = new Promise(res => {
+    const t = setTimeout(() => { regWaiter = null; res(null); }, 3000);
+    regWaiter = r => { clearTimeout(t); res(r); };
+  });
+  try { await send(frame(0x07, 0x0f, [])); }
+  catch (e) { regWaiter = null; out.innerHTML = '<span class="bad">送出失敗:' + e.message + '</span>'; return; }
+  const r = await p;
+  if (!r) { out.innerHTML = '<span class="bad">沒收到回覆(韌體需 v2.80+)。</span>'; return; }
+  const d = r.data, hh = b => b.toString(16).padStart(2, '0');
+  // 期望值
+  const exp = {
+    CONFIG: [d[1], 0x8e], RF_CH: [d[2], 0x4e], RF_SETUP: [d[3], 0x15],
+    SETUP_AW: [d[4], 0x03], FEATURE: [d[5], 0x38]
+  };
+  const ext = [
+    ['1F', d.slice(6, 11), [0x12,0xed,0x67,0x9c,0x46]],
+    ['1A', d.slice(11, 17), [0x45,0x21,0xef,0x2c,0x5a,0x40]],
+    ['1E', d.slice(17, 20), [0xf6,0x3f,0x5d]],
+    ['1B', d.slice(20, 23), [0x0b,0xdf,0x02]],
+    ['19', [d[23]], [0x01]],
+    ['1C', [d[24]], [0x00]],
+  ];
+  const mark = ok => ok ? '<span class="ok">OK</span>' : '<span class="bad">✗ 不符</span>';
+  let html = '';
+  for (const k in exp) { const [got, e] = exp[k]; html += `${k}=${hh(got)}(應 ${hh(e)}) ${mark(got===e)}<br>`; }
+  let extBad = 0;
+  for (const [name, got, e] of ext) {
+    const ok = got.length === e.length && got.every((x, i) => x === e[i]);
+    if (!ok) extBad++;
+    html += `ext 0x${name}=${Array.from(got, hh).join(' ')}(應 ${e.map(hh).join(' ')}) ${mark(ok)}<br>`;
+  }
+  const extAllZero = ext.every(([n, got]) => got.every(x => x === 0)) ;
+  html += extBad ? `<br><b class="bad">擴充暫存器有 ${extBad} 組不符 → 解鎖/寫入沒生效,就是門板收不到的原因。</b>`
+                 : `<br><b class="ok">全部相符 → 設定有真正寫進晶片,問題在更底層(類比 RF)。</b>`;
+  out.innerHTML = html;
+  log('暫存器讀回 ← ' + Array.from(d, hh).join(' '));
+};
+
+
 $('btnCan').onclick = () => {
   if (!wrChar) { alert('請先連線'); return; }
   if (canTimer) { clearInterval(canTimer); canTimer = null; $('btnCan').textContent = '開始監看'; return; }
@@ -444,8 +975,119 @@ document.querySelectorAll('[data-sim]').forEach(b => b.onclick = async () => {
   const f = frame(0x15, 0, [Number(b.dataset.sim)]);
   await send(f); log('模擬:' + b.textContent + '  [' + hex(f) + ']');
 });
-</script>
+$('recRead').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  log('讀取 App 指令紀錄(由舊到新):');
+  await send(frame(0x1a, 0, []));
+};
+document.querySelectorAll('[data-probe]').forEach(b => b.onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  await send(frame(0x1b, 0, b.dataset.probe === '1' ? [1, 2, 3, 4, 5, 6, 7, 8] : b.dataset.probe === '2' ? [10, 20, 30, 40] : []));
+});
+$('diagSet').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  await send(frame(0x1c, 0, []));
+};
 
+// v2.54 CAN 錄製
+let recRows = [], recOn = false, recT0 = 0, recLast = {}, seenList = [];
+const h2 = b => b.toString(16).toUpperCase().padStart(2, '0');
+let lastHb = 0, hbWarned = false;
+function recFrame(d) {
+  if (!recOn) return;
+  const id = d[0] | d[1] << 8, dlc = d[2], data = Array.from(d.slice(3, 3 + dlc));
+  const t = ((performance.now() - recT0) / 1000).toFixed(2);
+  if (id === 0xffff) {   // 板子每秒心跳:總幀數、出現過的 ID 數
+    const frames = (data[0] | data[1] << 8 | data[2] << 16 | data[3] << 24) >>> 0;
+    lastHb = performance.now(); hbWarned = false;
+    recRows.push([t, 'HB', '', `frames=${frames} ids=${data[4]}`, '']);
+    $('recInfo').textContent = `錄製中:${recRows.length} 筆|板子正常(CAN 總幀數 ${frames},出現過 ${data[4]} 個 ID)`;
+    return;
+  }
+  const ids = '0x' + id.toString(16).toUpperCase().padStart(3, '0');
+  const prev = recLast[ids];
+  const chg = prev ? data.map((b, i) => (prev[i] !== b ? '^' : ' ')).join('') : '';
+  recLast[ids] = data;
+  recRows.push([t, ids, dlc, data.map(h2).join(' '), '']);
+  renderRec();
+}
+function renderRec() {
+  const keys = Object.keys(recLast).sort();
+  $('recTable').textContent = keys.map(k => k + '  ' + recLast[k].map(h2).join(' ')).join('\n');
+  $('recInfo').textContent = `錄製中:${recRows.length} 筆`;
+}
+function mark(name) {
+  const t = recOn ? ((performance.now() - recT0) / 1000).toFixed(2) : '';
+  recRows.push([t, 'MARK', '', '', name]);
+  log(`[${t}s] 標記:${name}`);
+}
+$('recStart').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  recRows = []; recLast = {}; recOn = true; recT0 = performance.now(); lastHb = performance.now();
+  await send(frame(0x20, 0x00, []));
+  log('CAN 錄製開始');
+  renderRec();
+};
+$('recStartAll').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  recRows = []; recLast = {}; recOn = true; recT0 = performance.now(); lastHb = performance.now();
+  await send(frame(0x20, 0x04, []));
+  log('CAN 錄製開始(全部 ID;常變的計數器會自動忽略,前幾秒會先列出所有 ID)');
+  renderRec();
+};
+$('recStop').onclick = async () => {
+  recOn = false;
+  if (wrChar) await send(frame(0x20, 0x01, []));
+  $('recInfo').textContent = `已停止:${recRows.length} 筆`;
+  log('CAN 錄製停止');
+};
+$('recSeen').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  seenList = [];
+  await send(frame(0x20, 0x02, []));
+};
+setInterval(() => {   // 3 秒沒心跳 → 提醒(斷線或板子沒回應)
+  if (recOn && !hbWarned && performance.now() - lastHb > 3000) {
+    hbWarned = true;
+    const t = ((performance.now() - recT0) / 1000).toFixed(2);
+    recRows.push([t, 'NO_HB', '', '', '']);
+    $('recInfo').textContent = '⚠️ 超過 3 秒沒收到板子回應:可能藍牙斷了或板子重開。請重新連線後再按「開始錄製」。';
+    log(`[${t}s] ⚠️ 板子沒回應`);
+  }
+}, 1000);
+document.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => mark(b.dataset.mark));
+$('markCustom').onclick = () => { const n = prompt('標記名稱'); if (n) mark(n); };
+$('recCsv').onclick = () => {
+  const lines = ['time_s,id,dlc,data,mark', ...recRows.map(r => r.join(','))];
+  const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'can_rec_' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.csv';
+  a.click();
+};
+
+let micTimer = null;
+$('micStart').onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  if (micTimer) clearInterval(micTimer);
+  let n = 0;
+  log('麥克風測試開始:數字是每 0.3 秒的振幅(峰對峰),敲板子時哪一支明顯變大就是麥克風');
+  micTimer = setInterval(async () => {
+    if (++n > 40) { clearInterval(micTimer); micTimer = null; log('麥克風測試結束'); return; }
+    try { await send(frame(0x19, 0, [])); } catch (e) {}
+  }, 500);
+};
+document.querySelectorAll('[data-mic]').forEach(b => b.onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const f = frame(0x18, 0, [Number(b.dataset.mic)]);
+  await send(f); log('音樂律動改用 ' + b.textContent.replace('用 ', '') + '(重開機會回到 PA4)');
+});
+document.querySelectorAll('[data-swap]').forEach(b => b.onclick = async () => {
+  if (!wrChar) { alert('請先連線'); return; }
+  const f = frame(0x17, 0, [Number(b.dataset.swap)]);
+  await send(f); log('左右設定:' + b.textContent + '(會記住,斷電保留)  [' + hex(f) + ']');
+});
+</script>
 <script>
 /* 開頁密碼（純前端檢查，只擋隨便點開的人；與 SUPER_3CAN 網頁開關同一組） */
 (function () {
