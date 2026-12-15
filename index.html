@@ -83,21 +83,35 @@
 <section>
   <h2>3. 檯架模擬(不接 CAN 測燈效,每次維持 10 秒)</h2>
   <div class="grid">
-    <button data-sim="1">左轉</button>
-    <button data-sim="2">右轉</button>
-    <button data-sim="3">雙閃</button>
-    <button data-sim="4">左盲點</button>
-    <button data-sim="5">右盲點</button>
-    <button data-sim="6">左盲點緊急</button>
-    <button data-sim="7">左轉＋左盲點</button>
+    <!-- 檯架模擬 sim 碼(frame 0x15, sub 0, data=[碼],維持 10 秒;9 號 30 秒;0 停止)
+         1-20 對照韌體 v339 logic.c sim 表(15-20 原網頁缺按鈕,本次補上);
+         21-24 為預留編號,v339 韌體尚無對應 sim,需對照 v3.40 報告確認後才有效。 -->
+    <button data-sim="14">迎賓(開左前門)</button>
+    <button data-sim="10">FCW 前方碰撞警示</button>
+    <button data-sim="11">AEB 自動緊急煞車</button>
+    <button data-sim="4">盲區左</button>
+    <button data-sim="5">盲區右</button>
+    <button data-sim="6">盲區左緊急</button>
     <button data-sim="8">AP 彩虹</button>
-    <button data-sim="10">前方碰撞警示</button>
-    <button data-sim="11">自動緊急煞車</button>
+    <button data-sim="21">超速(預留21)</button>
+    <button data-sim="19">空調升溫</button>
+    <button data-sim="20">空調降溫</button>
+    <button data-sim="22">P檔左警示(預留22)</button>
+    <button data-sim="23">P檔右警示(預留23)</button>
+    <button data-sim="1">方向燈左</button>
+    <button data-sim="2">方向燈右</button>
+    <button data-sim="3">雙閃</button>
+    <button data-sim="7">方向燈左＋盲區左</button>
+    <button data-sim="24">開門提醒(預留24)</button>
     <button data-sim="12">哨兵警報(警車燈)</button>
     <button data-sim="13">原廠氛圍燈 0x679(彩虹)</button>
-    <button data-sim="14">開門(測迎賓)</button>
+    <button data-sim="15">車機氛圍燈:關</button>
+    <button data-sim="16">車機氛圍燈:開</button>
+    <button data-sim="17">車機氛圍燈:僅夜間(白天)</button>
+    <button data-sim="18">車機氛圍燈:僅夜間(夜晚)</button>
     <button data-sim="9">燈條位置測試(30秒)</button>
     <button data-sim="0">停止</button>
+    <span class="hint" style="grid-column:1/-1">超速(21)/P檔左(22)/P檔右(23)/開門提醒(24)為預留編號,需韌體 v3.40 新增對應 sim 後才有效;其餘按鈕對照 v339 sim 表。</span>
     <br><b>麥克風測試</b>(按「開始」後 20 秒內敲板子/放音樂,看哪一支腳數字跳最大)<br>
     <button id="micStart">開始 20 秒</button>
     <button data-mic="0">用 PA0</button><button data-mic="1">用 PA2</button><button data-mic="2">用 PA4</button><button data-mic="3">用 PA5</button><button data-mic="4">用 PA6</button>
