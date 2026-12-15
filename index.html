@@ -514,6 +514,14 @@ $('btnConnect').onclick = async () => {
   } catch (e) { setStatus('連線失敗', 'bad'); log(e.message); }
 };
 $('btnDisconnect').onclick = () => { if (dev && dev.gatt.connected) dev.gatt.disconnect(); };
+// 2026-12-15 實測:網頁留在背景會一直佔著 BLE,原廠 App 抓不到,滑掉網頁才釋放。
+// 離開/切到背景時主動斷線釋放;刷機進行中(busy)不動,避免中斷 OTA。
+let pickingFile = false;
+$('file').addEventListener('click', () => { pickingFile = true; });
+window.addEventListener('focus', () => { setTimeout(() => { pickingFile = false; }, 500); });
+function releaseBle() { if (!busy && !pickingFile && dev && dev.gatt && dev.gatt.connected) dev.gatt.disconnect(); }
+window.addEventListener('pagehide', releaseBle);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') releaseBle(); });
 
 $('file').onchange = async ev => {
   image = null; $('btnFlash').disabled = true;
